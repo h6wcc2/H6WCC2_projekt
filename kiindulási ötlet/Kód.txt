@@ -1,0 +1,96 @@
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+// Motorvezérlő L298N bekötési pinek
+#define MOTOR_IN1 6
+#define MOTOR_IN2 7
+#define MOTOR_ENA 5
+
+#define BUTTON1_PIN 2
+#define BUTTON2_PIN 3
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 32
+#define OLED_RESET -1
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+unsigned long startTime = 0;
+const unsigned long runDuration = 10UL * 60UL * 1000UL; // 10 perc milliszekundumban
+bool running = false;
+
+void setup() {
+  pinMode(MOTOR_IN1, OUTPUT);
+  pinMode(MOTOR_IN2, OUTPUT);
+  pinMode(MOTOR_ENA, OUTPUT);
+
+  pinMode(BUTTON1_PIN, INPUT_PULLUP);
+  pinMode(BUTTON2_PIN, INPUT_PULLUP);
+
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    while (true); // Ha nem találja az OLED-et
+  }
+  display.clearDisplay();
+  display.setTextSize(2);
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(10, 10);
+  display.print("Ready");
+  display.display();
+}
+
+void loop() {
+  if (!running && digitalRead(BUTTON1_PIN) == LOW) {
+    startProgram();
+  }
+  if (running && digitalRead(BUTTON2_PIN) == LOW) {
+    stopProgram();
+  }
+  if (running) {
+    runTrainProgram();
+  }
+}
+
+void startProgram() {
+  running = true;
+  startTime = millis();
+
+  // Motor előreirány és sebesség beállításao
+  digitalWrite(MOTOR_IN1, HIGH);
+  digitalWrite(MOTOR_IN2, LOW);
+  analogWrite(MOTOR_ENA, 150);
+}
+
+void stopProgram() {
+  running = false;
+  analogWrite(MOTOR_ENA, 0);
+  digitalWrite(MOTOR_IN1, LOW);
+  digitalWrite(MOTOR_IN2, LOW);
+
+  display.clearDisplay();
+  display.setCursor(10, 10);
+  display.print("Stopped");
+  display.display();
+}
+
+void runTrainProgram() {
+  unsigned long currentTime = millis();
+  unsigned long elapsedTime = currentTime - startTime;
+
+  if (elapsedTime >= runDuration) {
+    stopProgram();
+    return;
+  }
+
+  // OLED kijelzőn visszaszámláló (10:00 formátumban)
+  unsigned long remainingTime = runDuration - elapsedTime;
+  int minutes = remainingTime / 60000;
+  int seconds = (remainingTime % 60000) / 1000;
+
+  display.clearDisplay();
+  display.setCursor(20, 10);
+  display.print(minutes);
+  display.print(":");
+  if (seconds < 10) display.print("0");
+  display.print(seconds);
+  display.display();
+}
